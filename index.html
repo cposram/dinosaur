@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="小恐龍持劍大冒險" />
+  <meta name="theme-color" content="#87CEEB" />
+  <title>小恐龍持劍大冒險：糖果魔王戰</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87CEEB;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    /* Top HUD */
+    #hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 8px;
+    }
+    .hud-card {
+      background: rgba(255, 255, 255, 0.88);
+      border: 3px solid #4E342E;
+      border-radius: 18px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 0 rgba(78, 52, 46, 0.25);
+      pointer-events: auto;
+    }
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(18px, 4.2vw, 24px);
+      line-height: 1.1;
+    }
+    .heart {
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+    .heart.full-glow {
+      animation: pulseHeart 0.7s infinite alternate;
+    }
+    @keyframes pulseHeart {
+      from { transform: scale(1); filter: drop-shadow(0 0 2px #FFD54F); }
+      to { transform: scale(1.22); filter: drop-shadow(0 0 8px #FF6F00); }
+    }
+    .candy-bar-wrap {
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #5D4037;
+    }
+    .candy-track {
+      flex: 1;
+      min-width: 78px;
+      height: 11px;
+      background: #EFEBE9;
+      border: 2px solid #6D4C41;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .candy-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #FF80AB, #FF4081, #FFD740);
+      transition: width 0.2s ease;
+    }
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .score-box {
+      font-size: clamp(13px, 3.2vw, 16px);
+      font-weight: 900;
+      color: #4E342E;
+      text-align: right;
+      line-height: 1.3;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+    .mini-btn {
+      background: #FFF8E1;
+      border: 2.5px solid #4E342E;
+      border-radius: 12px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #4E342E;
+      box-shadow: 0 3px 0 #4E342E;
+      cursor: pointer;
+    }
+    .mini-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #4E342E;
+    }
+    .mini-btn.active-mode {
+      background: #C8E6C9;
+      color: #1B5E20;
+    }
+
+    /* Boss HP Bar */
+    #bossHud {
+      position: fixed;
+      top: max(76px, calc(env(safe-area-inset-top) + 68px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(88vw, 380px);
+      background: rgba(255, 243, 224, 0.94);
+      border: 3px solid #D84315;
+      border-radius: 16px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 0 rgba(216, 67, 21, 0.3);
+      display: none;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #bossTitle {
+      font-size: 14px;
+      font-weight: 900;
+      color: #BF360C;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .boss-track {
+      width: 100%;
+      height: 14px;
+      background: #FFCCBC;
+      border: 2px solid #BF360C;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #bossFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #FF5252, #FF9100);
+      transition: width 0.15s ease;
+    }
+
+    /* Big Toddler Slash Button (Bottom Right) */
+    #swordBtn {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #FFF59D, #FFB300);
+      border: 4px solid #4E342E;
+      box-shadow: 0 6px 0 #4E342E;
+      font-size: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 12;
+      cursor: pointer;
+    }
+    #swordBtn span {
+      font-size: 11px;
+      font-weight: 900;
+      color: #4E342E;
+      margin-top: -2px;
+    }
+    #swordBtn:active {
+      transform: translateY(4px) scale(0.95);
+      box-shadow: 0 2px 0 #4E342E;
+    }
+
+    /* Swipe Hint Pill */
+    #gestureHint {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.82);
+      border: 2.5px solid #4E342E;
+      border-radius: 14px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #4E342E;
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    /* Overlay Screens (Start & Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(38, 50, 56, 0.52);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .panel {
+      width: min(92vw, 420px);
+      background: #FFFDF7;
+      border: 4px solid #4E342E;
+      border-radius: 26px;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 10px 0 #4E342E;
+    }
+    .badge-404 {
+      display: inline-block;
+      background: #ECEFF1;
+      border: 2px solid #607D8B;
+      color: #455A64;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .panel h1 {
+      font-size: clamp(22px, 5.8vw, 28px);
+      color: #2E7D32;
+      margin-bottom: 6px;
+      line-height: 1.25;
+    }
+    .panel p.sub {
+      font-size: 13.5px;
+      color: #5D4037;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    .rule-item {
+      background: #FFF3E0;
+      border: 2px solid #FFB74D;
+      border-radius: 14px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4E342E;
+    }
+    .skin-picker {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .skin-btn {
+      flex: 1;
+      background: #F5F5F5;
+      border: 2.5px solid #9E9E9E;
+      border-radius: 14px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #424242;
+      cursor: pointer;
+    }
+    .skin-btn.selected {
+      background: #E8F5E9;
+      border-color: #2E7D32;
+      color: #1B5E20;
+      box-shadow: 0 3px 0 #2E7D32;
+    }
+    .skin-btn.locked {
+      opacity: 0.65;
+    }
+    .play-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #66BB6A, #43A047);
+      border: 3.5px solid #1B5E20;
+      border-radius: 18px;
+      padding: 14px;
+      font-size: 20px;
+      font-weight: 900;
+      color: #FFFFFF;
+      text-shadow: 0 2px 0 #1B5E20;
+      box-shadow: 0 6px 0 #1B5E20;
+      cursor: pointer;
+    }
+    .play-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1B5E20;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-card">
+      <div class="hearts-row" id="heartsRow">❤️❤️❤️🤍🤍</div>
+      <div class="candy-bar-wrap">
+        <span>🍭 <span id="candyCountText">0/5</span></span>
+        <div class="candy-track"><div class="candy-fill" id="candyFill"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-card score-box">
+        <div>分數: <span id="scoreText">0</span> ｜ 最高: <span id="bestText">0</span></div>
+        <div>👑 擊敗魔王: <span id="bossKillText">0</span></div>
+      </div>
+      <div class="btn-row">
+        <button class="mini-btn active-mode" id="toddlerBtn" type="button">👶 幼兒輕鬆</button>
+        <button class="mini-btn" id="soundBtn" type="button">🔊 音效開</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss HP Bar -->
+  <div id="bossHud">
+    <div id="bossTitle">
+      <span id="bossName">🌵 巨無霸仙人掌王</span>
+      <span id="bossHpText">10 / 10</span>
+    </div>
+    <div class="boss-track"><div id="bossFill"></div></div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <div id="gestureHint">👆 往上滑跳躍(可二段跳) ｜ 👇 往下滑蹲下 ｜ 👉 往右滑揮劍</div>
+  <button id="swordBtn" type="button" aria-label="揮劍">⚔️<span>揮劍</span></button>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="panel">
+      <div class="badge-404">ERR_INTERNET_DISCONNECTED • 404 歡樂進化版</div>
+      <h1>🦖 小恐龍持劍大冒險<br/>🍭 糖果魔王戰</h1>
+      <p class="sub">還記得斷線時陪伴我們的小恐龍嗎？現在牠拿起勇者小寶劍，出發吃糖果、補滿愛心打魔王囉！</p>
+      <div class="rules-grid">
+        <div class="rule-item">👆 <b>單手往上滑</b><br/>跳躍＆二段跳吃糖果</div>
+        <div class="rule-item">🍭 <b>每 5 顆糖果</b><br/>自動恢復 +1 顆愛心</div>
+        <div class="rule-item">❤️ <b>集滿 5 顆愛心</b><br/>召喚可愛糖果大魔王</div>
+        <div class="rule-item">⚔️ <b>吃糖或揮寶劍</b><br/>發射劍氣打敗大魔王</div>
+      </div>
+      <div style="font-size:12px;font-weight:800;color:#5D4037;margin-bottom:6px;">
+        選擇小恐龍造型（累積糖果：<span id="totalCandyLabel">0</span> 顆）
+      </div>
+      <div class="skin-picker" id="skinPicker">
+        <button class="skin-btn selected" data-skin="green" type="button">🦖 小綠龍<br/>已解鎖</button>
+        <button class="skin-btn" data-skin="pink" type="button">🌸 草莓龍<br/>需15顆糖</button>
+        <button class="skin-btn" data-skin="blue" type="button">⚡ 閃電龍<br/>需40顆糖</button>
+      </div>
+      <button class="play-btn" id="startBtn" type="button">🚀 開始冒險！</button>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay" id="gameOverOverlay" style="display:none;">
+    <div class="panel">
+      <div class="badge-404">冒險休息時間</div>
+      <h1>🦖 辛苦啦！小勇者</h1>
+      <p class="sub" id="summaryText">這次獲得了 0 分，收集了 0 顆甜蜜糖果！</p>
+      <button class="play-btn" id="restartBtn" type="button">🔄 再玩一次！</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // UI Elements
+      const heartsRow = document.getElementById("heartsRow");
+      const candyCountText = document.getElementById("candyCountText");
+      const candyFill = document.getElementById("candyFill");
+      const scoreText = document.getElementById("scoreText");
+      const bestText = document.getElementById("bestText");
+      const bossKillText = document.getElementById("bossKillText");
+      const toddlerBtn = document.getElementById("toddlerBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const swordBtn = document.getElementById("swordBtn");
+      const bossHud = document.getElementById("bossHud");
+      const bossNameEl = document.getElementById("bossName");
+      const bossHpText = document.getElementById("bossHpText");
+      const bossFill = document.getElementById("bossFill");
+      const startOverlay = document.getElementById("startOverlay");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const summaryText = document.getElementById("summaryText");
+      const totalCandyLabel = document.getElementById("totalCandyLabel");
+      const skinBtns = Array.from(document.querySelectorAll(".skin-btn"));
+
+      // Persistent Storage
+      let bestScore = parseInt(localStorage.getItem("dcb_best") || "0", 10);
+      let totalCandiesEver = parseInt(localStorage.getItem("dcb_total_candies") || "0", 10);
+      let selectedSkin = localStorage.getItem("dcb_skin") || "green";
+      let toddlerMode = localStorage.getItem("dcb_toddler") !== "false";
+      let soundEnabled = true;
+
+      bestText.textContent = bestScore;
+      totalCandyLabel.textContent = totalCandiesEver;
+
+      const SKINS = {
+        green: {
+          name: "小綠龍",
+          body: "#43A047",
+          belly: "#A5D6A7",
+          outline: "#1B5E20",
+          sword: "#4FC3F7",
+          swordGlow: "#E1F5FE",
+          unlock: 0
+        },
+        pink: {
+          name: "草莓龍",
+          body: "#EC407A",
+          belly: "#F8BBD0",
+          outline: "#880E4F",
+          sword: "#FF80AB",
+          swordGlow: "#FCE4EC",
+          unlock: 15
+        },
+        blue: {
+          name: "閃電龍",
+          body: "#1E88E5",
+          belly: "#90CAF9",
+          outline: "#0D47A1",
+          sword: "#FFD54F",
+          swordGlow: "#FFF9C4",
+          unlock: 40
+        }
+      };
+
+      const STAGES = [
+        { name: "陽光大草原", skyTop: "#81D4FA", skyBot: "#E1F5FE", ground: "#8BC34A", dirt: "#D7CCC8", hill: "#AED581" },
+        { name: "夕陽金沙漠", skyTop: "#FFAB91", skyBot: "#FFF3E0", ground: "#FFB74D", dirt: "#FFE0B2", hill: "#FFCC80" },
+        { name: "星空糖果國", skyTop: "#5C6BC0", skyBot: "#CE93D8", ground: "#F48FB1", dirt: "#F8BBD0", hill: "#BA68C8" }
+      ];
+
+      const BOSS_TEMPLATES = [
+        { name: "🌵 巨無霸仙人掌王", color: "#2E7D32", accent: "#FF7043", maxHp: 8 },
+        { name: "🦅 噴火大翼龍王", color: "#8E24AA", accent: "#FFD54F", maxHp: 10 },
+        { name: "🍮 布丁果凍大魔王", color: "#FF8F00", accent: "#FF4081", maxHp: 12 }
+      ];
+
+      // Web Audio API 8-bit Sound Effects
+      let audioCtx = null;
+      function playTone(freq, endFreq, duration, type = "sine", vol = 0.14) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      const SFX = {
+        jump: () => playTone(320, 620, 0.14, "square", 0.1),
+        doubleJump: () => playTone(480, 880, 0.16, "triangle", 0.13),
+        candy: () => {
+          playTone(660, 990, 0.1, "sine", 0.14);
+          setTimeout(() => playTone(990, 1320, 0.12, "sine", 0.12), 60);
+        },
+        heal: () => {
+          playTone(523, 659, 0.12, "triangle", 0.16);
+          setTimeout(() => playTone(659, 784, 0.12, "triangle", 0.16), 90);
+          setTimeout(() => playTone(784, 1046, 0.22, "triangle", 0.18), 180);
+        },
+        slash: () => playTone(440, 150, 0.11, "sawtooth", 0.1),
+        hurt: () => playTone(220, 90, 0.25, "sawtooth", 0.16),
+        bossWarn: () => {
+          playTone(220, 180, 0.18, "sawtooth", 0.16);
+          setTimeout(() => playTone(220, 180, 0.18, "sawtooth", 0.16), 220);
+          setTimeout(() => playTone(293, 220, 0.3, "sawtooth", 0.18), 440);
+        },
+        bossHit: () => playTone(300, 110, 0.14, "square", 0.15),
+        victory: () => {
+          [523, 659, 784, 1046].forEach((n, i) => {
+            setTimeout(() => playTone(n, n * 1.05, 0.16, "triangle", 0.16), i * 110);
+          });
+        }
+      };
+
+      // Responsive Resize
+      let W = 0, H = 0, groundY = 0;
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        groundY = Math.round(H * 0.78);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Game State
+      let state = "START"; // START, PLAYING, BOSS_INTRO, BOSS, GAMEOVER
+      let score = 0;
+      let runCandies = 0;
+      let candyGauge = 0; // 0..4 (5 -> +1 heart)
+      let hearts = 3;
+      const MAX_HEARTS = 5;
+      let bossKills = 0;
+      let stageIndex = 0;
+      let frameCount = 0;
+      let bannerText = "";
+      let bannerTimer = 0;
+      let shakeTimer = 0;
+
+      // Dino Entity
+      const dino = {
+        x: 72,
+        y: 0,
+        vy: 0,
+        w: 52,
+        h: 56,
+        jumps: 0,
+        maxJumps: 2,
+        ducking: false,
+        duckTimer: 0,
+        slashTimer: 0,
+        invulnTimer: 0,
+        rainbowTimer: 0,
+        runAnim: 0
+      };
+
+      // Arrays
+      let obstacles = [];
+      let candies = [];
+      let swordWaves = [];
+      let bossProjectiles = [];
+      let particles = [];
+      let floatingTexts = [];
+      let clouds = [];
+      let boss = null;
+
+      function initClouds() {
+        clouds = [];
+        for (let i = 0; i < 5; i++) {
+          clouds.push({
+            x: Math.random() * W,
+            y: 70 + Math.random() * (groundY * 0.38),
+            r: 22 + Math.random() * 18,
+            speed: 0.4 + Math.random() * 0.5
+          });
+        }
+      }
+      initClouds();
+
+      function updateSkinUI() {
+        totalCandyLabel.textContent = totalCandiesEver;
+        skinBtns.forEach(btn => {
+          const key = btn.dataset.skin;
+          const info = SKINS[key];
+          const unlocked = totalCandiesEver >= info.unlock;
+          btn.classList.toggle("locked", !unlocked);
+          btn.classList.toggle("selected", selectedSkin === key);
+          if (key === "green") {
+            btn.innerHTML = "🦖 小綠龍<br/>已解鎖";
+          } else if (key === "pink") {
+            btn.innerHTML = unlocked ? "🌸 草莓龍<br/>已解鎖" : `🌸 草莓龍<br/>需${info.unlock}顆糖`;
+          } else if (key === "blue") {
+            btn.innerHTML = unlocked ? "⚡ 閃電龍<br/>已解鎖" : `⚡ 閃電龍<br/>需${info.unlock}顆糖`;
+          }
+        });
+      }
+      updateSkinUI();
+
+      skinBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.skin;
+          const info = SKINS[key];
+          if (totalCandiesEver >= info.unlock) {
+            selectedSkin = key;
+            localStorage.setItem("dcb_skin", selectedSkin);
+            SFX.candy();
+            updateSkinUI();
+          } else {
+            SFX.hurt();
+            btn.style.transform = "translateX(-4px)";
+            setTimeout(() => (btn.style.transform = ""), 120);
+          }
+        });
+      });
+
+      function updateModeButtons() {
+        toddlerBtn.textContent = toddlerMode ? "👶 幼兒輕鬆" : "🔥 冒險挑戰";
+        toddlerBtn.classList.toggle("active-mode", toddlerMode);
+        soundBtn.textContent = soundEnabled ? "🔊 音效開" : "🔇 靜音";
+      }
+      updateModeButtons();
+
+      toddlerBtn.addEventListener("click", () => {
+        toddlerMode = !toddlerMode;
+        localStorage.setItem("dcb_toddler", String(toddlerMode));
+        updateModeButtons();
+        SFX.candy();
+      });
+
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        updateModeButtons();
+        if (soundEnabled) SFX.candy();
+      });
+
+      function updateHUD() {
+        let html = "";
+        const isFull = hearts >= MAX_HEARTS;
+        for (let i = 0; i < MAX_HEARTS; i++) {
+          if (i < hearts) {
+            html += `<span class="heart ${isFull ? "full-glow" : ""}">❤️</span>`;
+          } else {
+            html += `<span class="heart">🤍</span>`;
+          }
+        }
+        heartsRow.innerHTML = html;
+        candyCountText.textContent = `${candyGauge}/5`;
+        candyFill.style.width = `${(candyGauge / 5) * 100}%`;
+        scoreText.textContent = Math.floor(score);
+        bestText.textContent = bestScore;
+        bossKillText.textContent = bossKills;
+
+        if (boss && (state === "BOSS" || state === "BOSS_INTRO")) {
+          bossHud.style.display = "block";
+          bossNameEl.textContent = boss.name;
+          bossHpText.textContent = `${Math.max(0, boss.hp)} / ${boss.maxHp}`;
+          bossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+        } else {
+          bossHud.style.display = "none";
+        }
+      }
+
+      function addFloatingText(text, x, y, color = "#FF4081") {
+        floatingTexts.push({ text, x, y, vy: -1.6, life: 55, color });
+      }
+
+      function spawnParticles(x, y, colors, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 1.5 + Math.random() * 4.5;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 1.5,
+            r: 4 + Math.random() * 5,
+            color: colors[i % colors.length],
+            life: 32 + Math.random() * 20
+          });
+        }
+      }
+
+      function showBanner(text, duration = 110) {
+        bannerText = text;
+        bannerTimer = duration;
+      }
+
+      function resetGame() {
+        score = 0;
+        runCandies = 0;
+        candyGauge = 0;
+        hearts = 3;
+        bossKills = 0;
+        stageIndex = 0;
+        obstacles = [];
+        candies = [];
+        swordWaves = [];
+        bossProjectiles = [];
+        particles = [];
+        floatingTexts = [];
+        boss = null;
+
+        dino.x = Math.min(82, W * 0.16);
+        dino.y = groundY - dino.h;
+        dino.vy = 0;
+        dino.jumps = 0;
+        dino.ducking = false;
+        dino.duckTimer = 0;
+        dino.slashTimer = 0;
+        dino.invulnTimer = 0;
+        dino.rainbowTimer = 0;
+
+        state = "PLAYING";
+        startOverlay.style.display = "none";
+        gameOverOverlay.style.display = "none";
+        updateHUD();
+        showBanner("🍭 吃滿 5 顆愛心召喚糖果大魔王！", 120);
+        SFX.heal();
+      }
+
+      startBtn.addEventListener("click", resetGame);
+      restartBtn.addEventListener("click", resetGame);
+
+      // Player Actions
+      function doJump() {
+        if (state !== "PLAYING" && state !== "BOSS" && state !== "BOSS_INTRO") return;
+        if (dino.jumps < dino.maxJumps) {
+          dino.ducking = false;
+          dino.duckTimer = 0;
+          const jumpPower = toddlerMode ? -14.2 : -13.6;
+          dino.vy = dino.jumps === 0 ? jumpPower : jumpPower * 0.9;
+          dino.jumps++;
+          if (dino.jumps === 1) {
+            SFX.jump();
+            spawnParticles(dino.x + 20, dino.y + dino.h, ["#FFFFFF", "#CFD8DC"], 6);
+          } else {
+            SFX.doubleJump();
+            spawnParticles(dino.x + 24, dino.y + dino.h, ["#FFF59D", "#81D4FA", "#FF80AB"], 10);
+          }
+          if (toddlerMode) {
+            doSlash(true);
+          }
+        }
+      }
+
+      function doDuck() {
+        if (state !== "PLAYING" && state !== "BOSS" && state !== "BOSS_INTRO") return;
+        dino.ducking = true;
+        dino.duckTimer = 38;
+        if (dino.y + dino.h < groundY) {
+          dino.vy = Math.max(dino.vy, 11);
+        }
+      }
+
+      function doSlash(silentIfRecent = false) {
+        if (state !== "PLAYING" && state !== "BOSS" && state !== "BOSS_INTRO") return;
+        if (dino.slashTimer > 8 && silentIfRecent) return;
+        dino.slashTimer = 18;
+        SFX.slash();
+
+        // Launch flying sword beam during Boss fight or when Rainbow powered!
+        if (state === "BOSS" || dino.rainbowTimer > 0) {
+          fireSwordWave();
+        }
+      }
+
+      function fireSwordWave() {
+        // Avoid spamming too many overlapping waves
+        if (swordWaves.length >= 4) return;
+        const skin = SKINS[selectedSkin];
+        swordWaves.push({
+          x: dino.x + dino.w + 10,
+          y: dino.y + dino.h * 0.45,
+          vx: 11,
+          r: 22,
+          color: skin.sword
+        });
+      }
+
+      swordBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        doSlash(false);
+      });
+
+      // Single-hand Swipe & Tap Controls
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchActive = false;
+      let swipeTriggered = false;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state !== "PLAYING" && state !== "BOSS" && state !== "BOSS_INTRO") return;
+        touchActive = true;
+        swipeTriggered = false;
+        touchStartX = e.clientX;
+        touchStartY = e.clientY;
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!touchActive || swipeTriggered) return;
+        const dx = e.clientX - touchStartX;
+        const dy = e.clientY - touchStartY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 26) {
+          swipeTriggered = true;
+          if (Math.abs(dy) >= Math.abs(dx)) {
+            if (dy < 0) doJump();
+            else doDuck();
+          } else {
+            if (dx > 0) doSlash(false);
+            else doJump();
+          }
+        }
+      });
+
+      canvas.addEventListener("pointerup", () => {
+        if (touchActive && !swipeTriggered) {
+          // Simple tap = Jump (very friendly for toddlers!)
+          doJump();
+        }
+        touchActive = false;
+      });
+
+      // Keyboard support for desktop testing
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          if (state === "START" || state === "GAMEOVER") resetGame();
+          else doJump();
+        } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+          e.preventDefault();
+          doDuck();
+        } else if (e.code === "ArrowRight" || e.code === "KeyJ" || e.code === "Enter") {
+          e.preventDefault();
+          doSlash(false);
+        }
+      });
+
+      window.handleAndroidBack = function () {
+        if (state === "PLAYING" || state === "BOSS" || state === "BOSS_INTRO") {
+          state = "START";
+          bossHud.style.display = "none";
+          startOverlay.style.display = "flex";
+          return true;
+        }
+        return false;
+      };
+
+      // Trigger Boss Fight when Hearts reach MAX_HEARTS (5)
+      function startBossBattle() {
+        state = "BOSS_INTRO";
+        obstacles = [];
+        bossProjectiles = [];
+        const tpl = BOSS_TEMPLATES[bossKills % BOSS_TEMPLATES.length];
+        const hpBonus = Math.floor(bossKills / BOSS_TEMPLATES.length) * 2;
+        const totalHp = (toddlerMode ? tpl.maxHp - 2 : tpl.maxHp) + hpBonus;
+        boss = {
+          name: tpl.name,
+          color: tpl.color,
+          accent: tpl.accent,
+          x: W + 90,
+          targetX: Math.max(W - 115, W * 0.72),
+          y: groundY - 125,
+          w: 84,
+          h: 105,
+          hp: totalHp,
+          maxHp: totalHp,
+          attackTimer: 90,
+          hitFlash: 0,
+          floatPhase: 0
+        };
+        SFX.bossWarn();
+        showBanner(`⚠️ 滿命能量爆發！${boss.name} 登場！`, 140);
+        updateHUD();
+      }
+
+      function defeatBoss() {
+        SFX.victory();
+        bossKills++;
+        score += 300;
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, ["#FF4081", "#FFD740", "#69F0AE", "#40C4FF"], 36);
+        addFloatingText("🎉 魔王大勝利 +300!", boss.x, boss.y - 10, "#FF6F00");
+
+        // Rainbow Candy Shower reward!
+        for (let i = 0; i < 8; i++) {
+          candies.push({
+            x: dino.x + 120 + i * 38,
+            y: groundY - 70 - (i % 3) * 45,
+            r: 16,
+            type: i === 7 ? "rainbow" : (i % 2 === 0 ? "lollipop" : "star"),
+            bob: i * 0.7
+          });
+        }
+
+        boss = null;
+        bossProjectiles = [];
+        // Reset hearts to 3/5 after victory so player can gather candies for the next stage Boss!
+        hearts = 3;
+        candyGauge = 0;
+        stageIndex = (stageIndex + 1) % STAGES.length;
+        state = "PLAYING";
+        showBanner(`🌈 進入新世界：${STAGES[stageIndex].name}！`, 130);
+        updateHUD();
+      }
+
+      // Spawners
+      let obstacleSpawnTimer = 70;
+      let candySpawnTimer = 35;
+
+      function spawnObstacle() {
+        const isBird = score > 120 && Math.random() < 0.34;
+        if (isBird) {
+          const highFly = Math.random() < 0.55;
+          obstacles.push({
+            type: "bird",
+            x: W + 40,
+            y: highFly ? groundY - 86 : groundY - 46,
+            w: 44,
+            h: 32,
+            wing: 0
+          });
+        } else {
+          const tall = !toddlerMode && Math.random() < 0.35;
+          obstacles.push({
+            type: "cactus",
+            x: W + 40,
+            y: tall ? groundY - 62 : groundY - 46,
+            w: tall ? 34 : 30,
+            h: tall ? 62 : 46
+          });
+        }
+      }
+
+      function spawnCandyPattern() {
+        const count = 2 + Math.floor(Math.random() * 3);
+        const baseHeight = groundY - (75 + Math.random() * 115);
+        for (let i = 0; i < count; i++) {
+          const isRainbow = Math.random() < 0.08;
+          candies.push({
+            x: W + 40 + i * 44,
+            y: baseHeight - Math.sin((i / count) * Math.PI) * 34,
+            r: isRainbow ? 18 : 15,
+            type: isRainbow ? "rainbow" : (i % 2 === 0 ? "lollipop" : "star"),
+            bob: i * 0.6
+          });
+        }
+      }
+
+      function hurtDino() {
+        if (dino.invulnTimer > 0 || dino.rainbowTimer > 0) return;
+        hearts--;
+        dino.invulnTimer = 95;
+        shakeTimer = 14;
+        SFX.hurt();
+        spawnParticles(dino.x + 25, dino.y + 25, ["#FF5252", "#FFCDD2"], 14);
+        addFloatingText("哎呀! -1 ❤️", dino.x + 10, dino.y - 12, "#D50000");
+        updateHUD();
+
+        if (hearts <= 0) {
+          state = "GAMEOVER";
+          bossHud.style.display = "none";
+          if (Math.floor(score) > bestScore) {
+            bestScore = Math.floor(score);
+            localStorage.setItem("dcb_best", String(bestScore));
+          }
+          updateSkinUI();
+          summaryText.textContent = `獲得 ${Math.floor(score)} 分 ｜ 收集 ${runCandies} 顆糖果 ｜ 擊敗 ${bossKills} 位魔王！`;
+          gameOverOverlay.style.display = "flex";
+        }
+      }
+
+      // Main Update Loop
+      function update() {
+        frameCount++;
+
+        // Clouds always drift gently
+        clouds.forEach(c => {
+          c.x -= c.speed;
+          if (c.x + c.r * 2 < 0) {
+            c.x = W + c.r * 2;
+            c.y = 65 + Math.random() * (groundY * 0.36);
+          }
+        });
+
+        if (bannerTimer > 0) bannerTimer--;
+        if (shakeTimer > 0) shakeTimer--;
+
+        if (state !== "PLAYING" && state !== "BOSS" && state !== "BOSS_INTRO") return;
+
+        const baseSpeed = toddlerMode ? 4.4 : Math.min(8.2, 5.4 + score * 0.0022);
+        const worldSpeed = dino.rainbowTimer > 0 ? baseSpeed * 1.35 : baseSpeed;
+
+        score += 0.14;
+        if (Math.floor(score) > bestScore) {
+          bestScore = Math.floor(score);
+          localStorage.setItem("dcb_best", String(bestScore));
+        }
+
+        // Dino physics
+        const gravity = toddlerMode ? 0.62 : 0.68;
+        dino.vy += gravity;
+        dino.y += dino.vy;
+
+        const activeH = dino.ducking ? 34 : dino.h;
+        if (dino.y + activeH >= groundY) {
+          dino.y = groundY - activeH;
+          dino.vy = 0;
+          dino.jumps = 0;
+        }
+
+        if (dino.duckTimer > 0) {
+          dino.duckTimer--;
+          if (dino.duckTimer === 0) dino.ducking = false;
+        }
+        if (dino.slashTimer > 0) dino.slashTimer--;
+        if (dino.invulnTimer > 0) dino.invulnTimer--;
+        if (dino.rainbowTimer > 0) dino.rainbowTimer--;
+        dino.runAnim += 0.25;
+
+        // Running stage spawns
+        if (state === "PLAYING") {
+          obstacleSpawnTimer--;
+          if (obstacleSpawnTimer <= 0) {
+            spawnObstacle();
+            obstacleSpawnTimer = (toddlerMode ? 95 : 72) + Math.floor(Math.random() * 45);
+          }
+
+          candySpawnTimer--;
+          if (candySpawnTimer <= 0) {
+            spawnCandyPattern();
+            candySpawnTimer = 68 + Math.floor(Math.random() * 36);
+          }
+        } else if (state === "BOSS_INTRO" || state === "BOSS") {
+          // Spawn Sword-Beam Candies regularly during Boss fight!
+          candySpawnTimer--;
+          if (candySpawnTimer <= 0) {
+            candies.push({
+              x: W + 30,
+              y: groundY - (65 + Math.random() * 125),
+              r: 16,
+              type: Math.random() < 0.5 ? "lollipop" : "star",
+              bob: 0
+            });
+            candySpawnTimer = toddlerMode ? 48 : 62;
+          }
+        }
+
+        // Update Obstacles
+        const dinoBox = {
+          x: dino.x + 8,
+          y: dino.y + 6,
+          w: dino.w - 14,
+          h: activeH - 8
+        };
+        const swordBox = {
+          x: dino.x + dino.w - 6,
+          y: dino.y - 12,
+          w: 58,
+          h: activeH + 22
+        };
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.x -= worldSpeed;
+          if (ob.type === "bird") ob.wing += 0.22;
+
+          // Toddler auto-slash when jumping close to obstacle
+          if (toddlerMode && ob.x - (dino.x + dino.w) < 42 && ob.x > dino.x && dino.slashTimer === 0) {
+            doSlash(true);
+          }
+
+          // Slash or Rainbow smashes obstacles!
+          const hitBySlash = dino.slashTimer > 0 && rectsOverlap(swordBox, ob);
+          const hitByRainbow = dino.rainbowTimer > 0 && rectsOverlap(dinoBox, ob);
+          if (hitBySlash || hitByRainbow) {
+            SFX.bossHit();
+            score += 25;
+            spawnParticles(ob.x + ob.w / 2, ob.y + ob.h / 2, ["#81C784", "#FFF59D", "#4FC3F7"], 14);
+            addFloatingText("斬斷 +25!", ob.x, ob.y - 10, "#0288D1");
+            obstacles.splice(i, 1);
+            continue;
+          }
+
+          if (rectsOverlap(dinoBox, ob)) {
+            obstacles.splice(i, 1);
+            hurtDino();
+            continue;
+          }
+
+          if (ob.x + ob.w < -40) {
+            obstacles.splice(i, 1);
+          }
+        }
+
+        // Update Candies (with gentle magnet in Toddler Mode!)
+        for (let i = candies.length - 1; i >= 0; i--) {
+          const c = candies[i];
+          c.x -= worldSpeed * 0.92;
+          c.bob += 0.1;
+          const cy = c.y + Math.sin(c.bob) * 6;
+
+          const dx = (dino.x + dino.w / 2) - c.x;
+          const dy = (dino.y + activeH / 2) - cy;
+          const dist = Math.hypot(dx, dy);
+
+          if (toddlerMode && dist < 115) {
+            c.x += dx * 0.12;
+            c.y += dy * 0.12;
+          }
+
+          if (dist < c.r + 32 || (dino.slashTimer > 0 && dist < c.r + 56)) {
+            candies.splice(i, 1);
+            collectCandy(c, c.x, cy);
+            continue;
+          }
+
+          if (c.x < -40) candies.splice(i, 1);
+        }
+
+        // Update Boss
+        if (boss) {
+          boss.floatPhase += 0.05;
+          if (boss.hitFlash > 0) boss.hitFlash--;
+
+          if (state === "BOSS_INTRO") {
+            boss.x += (boss.targetX - boss.x) * 0.07;
+            if (Math.abs(boss.x - boss.targetX) < 3) {
+              boss.x = boss.targetX;
+              state = "BOSS";
+            }
+          } else if (state === "BOSS") {
+            boss.y = (groundY - 125) + Math.sin(boss.floatPhase) * 32;
+            boss.attackTimer--;
+            if (boss.attackTimer <= 0) {
+              const highShot = Math.random() < 0.45;
+              bossProjectiles.push({
+                x: boss.x - 10,
+                y: highShot ? groundY - 78 : groundY - 26,
+                vx: toddlerMode ? -4.2 : -5.6,
+                r: 14,
+                color: boss.accent
+              });
+              boss.attackTimer = toddlerMode ? 125 : 92;
+            }
+          }
+        }
+
+        // Update Boss Projectiles
+        for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+          const p = bossProjectiles[i];
+          p.x += p.vx;
+          const pBox = { x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 };
+
+          // Can slash away boss jelly orbs!
+          if ((dino.slashTimer > 0 && rectsOverlap(swordBox, pBox)) || dino.rainbowTimer > 0 && rectsOverlap(dinoBox, pBox)) {
+            SFX.candy();
+            score += 15;
+            spawnParticles(p.x, p.y, ["#FFD54F", "#81D4FA"], 10);
+            addFloatingText("反彈 +15!", p.x, p.y - 12, "#00897B");
+            bossProjectiles.splice(i, 1);
+            continue;
+          }
+
+          if (rectsOverlap(dinoBox, pBox)) {
+            bossProjectiles.splice(i, 1);
+            hurtDino();
+            continue;
+          }
+
+          if (p.x < -30) bossProjectiles.splice(i, 1);
+        }
+
+        // Update Sword Waves
+        for (let i = swordWaves.length - 1; i >= 0; i--) {
+          const sw = swordWaves[i];
+          sw.x += sw.vx;
+
+          if (boss && (state === "BOSS" || state === "BOSS_INTRO")) {
+            if (sw.x + sw.r > boss.x && sw.x - sw.r < boss.x + boss.w &&
+                sw.y + sw.r > boss.y && sw.y - sw.r < boss.y + boss.h) {
+              swordWaves.splice(i, 1);
+              boss.hp--;
+              boss.hitFlash = 10;
+              score += 40;
+              SFX.bossHit();
+              spawnParticles(boss.x + 15, sw.y, ["#FFD54F", "#4FC3F7", "#FF80AB"], 16);
+              addFloatingText("劍氣命中! -1", boss.x + 10, boss.y - 8, "#E65100");
+              updateHUD();
+
+              if (boss.hp <= 0) {
+                defeatBoss();
+              }
+              continue;
+            }
+          }
+
+          if (sw.x > W + 50) swordWaves.splice(i, 1);
+        }
+
+        // Update Particles & Floating Texts
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vy += 0.18;
+          pt.life--;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy;
+          ft.life--;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        if (frameCount % 6 === 0) updateHUD();
+      }
+
+      function collectCandy(candy, x, y) {
+        runCandies++;
+        totalCandiesEver++;
+        localStorage.setItem("dcb_total_candies", String(totalCandiesEver));
+
+        if (candy.type === "rainbow") {
+          dino.rainbowTimer = 300; // 5 seconds at 60fps
+          score += 50;
+          SFX.heal();
+          spawnParticles(x, y, ["#FF5252", "#FFD740", "#69F0AE", "#40C4FF", "#E040FB"], 24);
+          addFloatingText("🌟 彩虹無敵衝刺!", x, y - 16, "#AA00FF");
+        } else {
+          score += candy.type === "star" ? 20 : 10;
+          SFX.candy();
+          spawnParticles(x, y, ["#FF80AB", "#FFD54F", "#FFFFFF"], 10);
+          addFloatingText(candy.type === "star" ? "⭐ +20" : "🍭 +10", x, y - 10, "#D81B60");
+        }
+
+        // During Boss fight, eating any candy also fires a Hero Sword Beam!
+        if (state === "BOSS" || state === "BOSS_INTRO") {
+          dino.slashTimer = 14;
+          fireSwordWave();
+        }
+
+        // Candy Gauge -> +1 Heart every 5 candies
+        if (hearts < MAX_HEARTS) {
+          candyGauge++;
+          if (candyGauge >= 5) {
+            candyGauge = 0;
+            hearts++;
+            SFX.heal();
+            addFloatingText("❤️ 愛心 +1!", dino.x + 10, dino.y - 24, "#E53935");
+            spawnParticles(dino.x + 25, dino.y, ["#FF5252", "#FF8A80", "#FFF59D"], 18);
+
+            // Reached Full Hearts -> Trigger Boss Battle!
+            if (hearts >= MAX_HEARTS && state === "PLAYING") {
+              updateHUD();
+              startBossBattle();
+              return;
+            }
+          }
+        } else {
+          candyGauge = 5;
+        }
+        updateHUD();
+      }
+
+      function rectsOverlap(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      // Rendering
+      function draw() {
+        const st = STAGES[stageIndex];
+        ctx.save();
+        if (shakeTimer > 0) {
+          ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+        }
+
+        // Sky Gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, groundY);
+        grad.addColorStop(0, st.skyTop);
+        grad.addColorStop(1, st.skyBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Clouds
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        clouds.forEach(c => {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 0.8, c.y - c.r * 0.2, c.r * 0.85, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 1.5, c.y + c.r * 0.1, c.r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Distant Rolling Hills
+        ctx.fillStyle = st.hill;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        for (let x = 0; x <= W + 80; x += 80) {
+          const hy = groundY - 26 - Math.sin((x + frameCount * 0.6) * 0.008) * 18;
+          ctx.lineTo(x, hy);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ground
+        ctx.fillStyle = st.dirt;
+        ctx.fillRect(0, groundY, W, H - groundY);
+        ctx.fillStyle = st.ground;
+        ctx.fillRect(0, groundY, W, 16);
+        ctx.fillStyle = "#4E342E";
+        ctx.fillRect(0, groundY, W, 3);
+
+        // Ground pebbles
+        ctx.fillStyle = "rgba(78, 52, 46, 0.22)";
+        for (let i = 0; i < 12; i++) {
+          const px = ((i * 110 - frameCount * 4.5) % (W + 110) + (W + 110)) % (W + 110) - 30;
+          ctx.fillRect(px, groundY + 26 + (i % 3) * 18, 14, 5);
+        }
+
+        // Draw Candies
+        candies.forEach(c => {
+          const cy = c.y + Math.sin(c.bob) * 6;
+          ctx.save();
+          ctx.translate(c.x, cy);
+          if (c.type === "lollipop") {
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(-2, 4, 4, 18);
+            ctx.fillStyle = "#FF4081";
+            ctx.beginPath();
+            ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#FFFFFF";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, c.r * 0.55, 0, Math.PI * 1.5);
+            ctx.stroke();
+          } else if (c.type === "star") {
+            drawStar(0, 0, 5, c.r, c.r * 0.48, "#FFD740", "#FF6F00");
+          } else {
+            const hue = (frameCount * 8) % 360;
+            drawStar(0, 0, 6, c.r + 2, c.r * 0.52, `hsl(${hue}, 95%, 62%)`, "#FFFFFF");
+          }
+          ctx.restore();
+        });
+
+        // Draw Obstacles
+        obstacles.forEach(ob => {
+          if (ob.type === "cactus") {
+            drawCactus(ob);
+          } else {
+            drawBird(ob);
+          }
+        });
+
+        // Draw Boss
+        if (boss) {
+          drawBoss(boss);
+        }
+
+        // Draw Boss Projectiles
+        bossProjectiles.forEach(p => {
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = "#4E342E";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.beginPath();
+          ctx.arc(p.x - 4, p.y - 4, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Draw Flying Sword Waves
+        swordWaves.forEach(sw => {
+          ctx.save();
+          ctx.translate(sw.x, sw.y);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(-6, 0, sw.r, -Math.PI * 0.42, Math.PI * 0.42);
+          ctx.stroke();
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(-6, 0, sw.r - 4, -Math.PI * 0.35, Math.PI * 0.35);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Draw Dino + Hero Sword
+        drawDino();
+
+        // Draw Particles
+        particles.forEach(pt => {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Draw Floating Texts
+        floatingTexts.forEach(ft => {
+          ctx.font = "900 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        });
+
+        // Center Announcement Banner
+        if (bannerTimer > 0 && bannerText) {
+          ctx.save();
+          const bw = Math.min(W - 32, 390);
+          const bx = (W - bw) / 2;
+          const by = groundY * 0.33;
+          ctx.fillStyle = "rgba(255, 253, 231, 0.95)";
+          ctx.strokeStyle = "#FF6F00";
+          ctx.lineWidth = 3.5;
+          roundRect(bx, by, bw, 44, 16, true, true);
+          ctx.fillStyle = "#BF360C";
+          ctx.font = "900 15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(bannerText, W / 2, by + 27);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawDino() {
+        if (dino.invulnTimer > 0 && Math.floor(dino.invulnTimer / 4) % 2 === 0) return;
+
+        const skin = SKINS[selectedSkin];
+        const isRainbow = dino.rainbowTimer > 0;
+        const scale = isRainbow ? 1.24 : 1.0;
+        const activeH = dino.ducking ? 34 : dino.h;
+
+        ctx.save();
+        ctx.translate(dino.x + dino.w / 2, dino.y + activeH);
+        ctx.scale(scale, scale);
+
+        const bodyColor = isRainbow ? `hsl(${(frameCount * 12) % 360}, 90%, 55%)` : skin.body;
+        const bellyColor = isRainbow ? "#FFF9C4" : skin.belly;
+
+        // Tail
+        ctx.fillStyle = bodyColor;
+        ctx.strokeStyle = skin.outline;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-16, -18);
+        ctx.lineTo(-32, -26);
+        ctx.lineTo(-22, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Body & Head
+        if (dino.ducking) {
+          roundRect(-22, -32, 52, 24, 10, true, true);
+          ctx.fillStyle = bellyColor;
+          roundRect(-10, -22, 28, 12, 6, true, false);
+        } else {
+          // Torso
+          roundRect(-18, -38, 34, 28, 10, true, true);
+          // Belly
+          ctx.fillStyle = bellyColor;
+          roundRect(-6, -32, 18, 18, 7, true, false);
+          // Head
+          ctx.fillStyle = bodyColor;
+          roundRect(-10, -56, 36, 24, 9, true, true);
+        }
+
+        // Cute Eye
+        const eyeX = dino.ducking ? 18 : 14;
+        const eyeY = dino.ducking ? -24 : -48;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#212121";
+        ctx.beginPath();
+        ctx.arc(eyeX + 1.5, eyeY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute Blush
+        ctx.fillStyle = "rgba(255, 138, 128, 0.7)";
+        ctx.beginPath();
+        ctx.arc(eyeX - 3, eyeY + 7, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Little Legs
+        ctx.fillStyle = bodyColor;
+        const legOffset = Math.sin(dino.runAnim) * 4;
+        roundRect(-12, -10 + legOffset, 10, 10 - legOffset, 3, true, true);
+        roundRect(4, -10 - legOffset, 10, 10 + legOffset, 3, true, true);
+
+        // Hero Small Sword in Hand!
+        ctx.save();
+        ctx.translate(14, dino.ducking ? -16 : -26);
+        const swingAngle = dino.slashTimer > 0
+          ? -0.9 + ((18 - dino.slashTimer) / 18) * 2.3
+          : -0.45 + Math.sin(dino.runAnim) * 0.08;
+        ctx.rotate(swingAngle);
+
+        // Hilt
+        ctx.fillStyle = "#8D6E63";
+        ctx.fillRect(-3, -3, 10, 6);
+        // Gold Guard
+        ctx.fillStyle = "#FFB300";
+        ctx.fillRect(6, -8, 4, 16);
+        // Gleaming Blade
+        ctx.fillStyle = skin.sword;
+        ctx.strokeStyle = "#01579B";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(10, -5);
+        ctx.lineTo(36, -5);
+        ctx.lineTo(44, 0);
+        ctx.lineTo(36, 5);
+        ctx.lineTo(10, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Slash Crescent Trail
+        if (dino.slashTimer > 0) {
+          ctx.strokeStyle = skin.swordGlow;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(10, 0, 42, -0.7, 0.7);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawCactus(ob) {
+        ctx.save();
+        ctx.fillStyle = "#43A047";
+        ctx.strokeStyle = "#1B5E20";
+        ctx.lineWidth = 2.5;
+        roundRect(ob.x + 8, ob.y, ob.w - 16, ob.h, 7, true, true);
+        roundRect(ob.x, ob.y + 14, 10, 16, 5, true, true);
+        roundRect(ob.x + ob.w - 10, ob.y + 10, 10, 18, 5, true, true);
+        ctx.restore();
+      }
+
+      function drawBird(ob) {
+        ctx.save();
+        ctx.translate(ob.x + ob.w / 2, ob.y + ob.h / 2);
+        ctx.fillStyle = "#FF7043";
+        ctx.strokeStyle = "#BF360C";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 18, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Wing flap
+        const wingY = Math.sin(ob.wing) * 12;
+        ctx.fillStyle = "#FFAB91";
+        ctx.beginPath();
+        ctx.moveTo(-4, -2);
+        ctx.lineTo(6, -14 + wingY);
+        ctx.lineTo(10, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Beak
+        ctx.fillStyle = "#FFD54F";
+        ctx.beginPath();
+        ctx.moveTo(-18, -3);
+        ctx.lineTo(-27, 2);
+        ctx.lineTo(-18, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBoss(b) {
+        ctx.save();
+        ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+        ctx.fillStyle = b.hitFlash > 0 ? "#FFFFFF" : b.color;
+        ctx.strokeStyle = "#3E2723";
+        ctx.lineWidth = 4;
+
+        // Big Cute Boss Body
+        roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 24, true, true);
+
+        // Crown
+        ctx.fillStyle = "#FFD740";
+        ctx.beginPath();
+        ctx.moveTo(-22, -b.h / 2);
+        ctx.lineTo(-14, -b.h / 2 - 18);
+        ctx.lineTo(0, -b.h / 2 - 6);
+        ctx.lineTo(14, -b.h / 2 - 18);
+        ctx.lineTo(22, -b.h / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Expressive Eyes
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.arc(-16, -12, 10, 0, Math.PI * 2);
+        ctx.arc(14, -12, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#212121";
+        ctx.beginPath();
+        ctx.arc(-18, -12, 5, 0, Math.PI * 2);
+        ctx.arc(12, -12, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mouth
+        ctx.fillStyle = b.accent;
+        roundRect(-16, 10, 30, 14, 7, true, true);
+        ctx.restore();
+      }
+
+      function drawStar(cx, cy, spikes, outerR, innerR, fill, stroke) {
+        let rot = (Math.PI / 2) * 3;
+        const step = Math.PI / spikes;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerR);
+        for (let i = 0; i < spikes; i++) {
+          ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+          rot += step;
+          ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+          rot += step;
+        }
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      function roundRect(x, y, w, h, r, fill, stroke) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        if (fill) ctx.fill();
+        if (stroke) ctx.stroke();
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
