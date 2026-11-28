@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cute Green Dino Body -->
+    <path
+        android:fillColor="#43A047"
+        android:pathData="M44,30h22v16h-6v4h8v18h-6v12h-6v-10h-6v10h-6v-14h-6v-12h6v-24z" />
+    <!-- Dino Snout -->
+    <path
+        android:fillColor="#66BB6A"
+        android:pathData="M56,30h14v12h-14z" />
+    <!-- Dino Eye -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,33h4v4h-4z" />
+    <path
+        android:fillColor="#212121"
+        android:pathData="M60,34h2v2h-2z" />
+    <!-- Hero Sword Blade -->
+    <path
+        android:fillColor="#4FC3F7"
+        android:pathData="M68,52l16,-16l4,4l-16,16z" />
+    <!-- Sword Guard & Hilt -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M64,48l8,8l-2,2l-8,-8z" />
+    <path
+        android:fillColor="#8D6E63"
+        android:pathData="M62,56l4,-4l2,2l-4,4z" />
+    <!-- Sweet Lollipop -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,46h2v16h-2z" />
+    <path
+        android:fillColor="#FF4081"
+        android:pathData="M29,40m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+</vector>
